@@ -34,7 +34,24 @@ class AppController: NSObject {
     
     @Published var currentLineIndex: Int?
     
-    var searchRequest: LyricsSearchRequest?
+    private struct TrackKey: Equatable {
+        let id: String
+        let title: String
+        let artist: String
+        let player: String
+    }
+
+    private var playerTrackKey: TrackKey? {
+        guard let track = selectedPlayer.currentTrack else { return nil }
+        return TrackKey(id: track.id, title: track.title ?? "", artist: track.artist ?? "",
+                        player: String(describing: selectedPlayer.name))
+    }
+
+    private var loadedTrack: TrackKey?
+    private var requestGeneration = UUID()
+    private let trackMonitor = DispatchSource.makeTimerSource(queue: .lyricsDisplay)
+    private var retryWork: DispatchWorkItem?
+    private var searchRequest: LyricsSearchRequest?
     var searchCanceller: Cancellable?
     
     private var cancelBag = Set<AnyCancellable>()
@@ -70,7 +87,18 @@ class AppController: NSObject {
                     NSApplication.shared.terminate(nil)
                 }
             }.store(in: &cancelBag)
-        currentTrackChanged()
+        // Will-change notifications can arrive while the old track is still visible.
+        // Reconcile the final metadata even when the player sends no second event.
+        trackMonitor.schedule(deadline: .now(), repeating: .seconds(4), leeway: .seconds(1))
+        trackMonitor.setEventHandler { [weak self] in self?.currentTrackChanged() }
+        trackMonitor.resume()
+    }
+
+    func retryMissingLyrics() {
+        DispatchQueue.lyricsDisplay.async {
+            guard self.currentLyrics == nil else { return }
+            self.loadCurrentTrack()
+        }
     }
     
     var currentLineCheckSchedule: Cancellable?
@@ -125,6 +153,16 @@ class AppController: NSObject {
     }
     
     func currentTrackChanged() {
+        guard playerTrackKey != loadedTrack else { return }
+        loadCurrentTrack()
+    }
+
+    private func loadCurrentTrack() {
+        loadedTrack = playerTrackKey
+        requestGeneration = UUID()
+        searchRequest = nil
+        retryWork?.cancel()
+        retryWork = nil
         if currentLyrics?.metadata.needsPersist == true {
             currentLyrics?.persist()
         }
@@ -137,6 +175,7 @@ class AppController: NSObject {
         // FIXME: deal with optional value
         let title = track.title ?? ""
         let artist = track.artist ?? ""
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         
         guard !defaults[.noSearchingTrackIds].contains(track.id) else {
             return
@@ -179,6 +218,7 @@ class AppController: NSObject {
                 lyrics.metadata.title = title
                 lyrics.metadata.artist = artist
                 lyrics.filtrate()
+                guard hasDisplayableLine(lyrics) else { continue }
                 lyrics.recognizeLanguage()
                 currentLyrics = lyrics
                 if needsSearching {
@@ -203,13 +243,42 @@ class AppController: NSObject {
         let duration = track.duration ?? 0
         let req = LyricsSearchRequest(searchTerm: .info(title: title, artist: artist), duration: duration, limit: 5)
         searchRequest = req
+        startSearch(req, generation: requestGeneration, attempt: 0)
+    }
+
+    private func mayAcceptResult(_ generation: UUID) -> Bool {
+        guard generation == requestGeneration, let key = loadedTrack, key == playerTrackKey,
+              !defaults[.noSearchingTrackIds].contains(key.id) else { return false }
+        return selectedPlayer.currentTrack?.album.map { !defaults[.noSearchingAlbumNames].contains($0) } ?? true
+    }
+
+    private func hasDisplayableLine(_ lyrics: Lyrics) -> Bool {
+        return lyrics.lines.contains { $0.enabled && !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private func startSearch(_ req: LyricsSearchRequest, generation: UUID, attempt: Int) {
+        guard mayAcceptResult(generation) else { return }
         searchCanceller = lyricsManager.lyricsPublisher(request: req)
             .timeout(.seconds(10), scheduler: DispatchQueue.lyricsDisplay.cx)
+            .receive(on: DispatchQueue.lyricsDisplay.cx)
             .sink(receiveCompletion: { [unowned self] _ in
+                guard self.mayAcceptResult(generation) else { return }
+                if self.currentLyrics == nil {
+                    let delays = [2, 8, 30]
+                    guard attempt < delays.count else { return }
+                    let retry = DispatchWorkItem { [weak self] in
+                        guard let self = self, self.currentLyrics == nil else { return }
+                        self.startSearch(req, generation: generation, attempt: attempt + 1)
+                    }
+                    self.retryWork = retry
+                    DispatchQueue.lyricsDisplay.asyncAfter(deadline: .now() + .seconds(delays[attempt]), execute: retry)
+                    return
+                }
                 if defaults[.writeToiTunesAutomatically] {
                     self.writeToiTunes(overwrite: true)
                 }
             }, receiveValue: { [unowned self] lyrics in
+                guard self.mayAcceptResult(generation) else { return }
                 self.lyricsReceived(lyrics: lyrics)
             })
     }
@@ -225,11 +294,12 @@ class AppController: NSObject {
         if defaults[.strictSearchEnabled] && !lyrics.isMatched() {
             return
         }
+        lyrics.filtrate()
+        guard hasDisplayableLine(lyrics) else { return }
         if let current = currentLyrics, current.quality >= lyrics.quality {
             return
         }
         lyrics.associateWithTrack(track)
-        lyrics.filtrate()
         lyrics.recognizeLanguage()
         lyrics.metadata.needsPersist = true
         currentLyrics = lyrics

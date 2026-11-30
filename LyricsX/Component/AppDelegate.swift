@@ -69,6 +69,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenu
         let capture = statusBarMenu.insertItem(withTitle: NSLocalizedString("Capture selection without lyrics", comment: ""),
                                                action: #selector(captureWithoutLyrics), keyEquivalent: "", at: 1)
         capture.target = self
+        let retry = statusBarMenu.insertItem(withTitle: NSLocalizedString("Retry loading lyrics", comment: ""),
+                                             action: #selector(retryMissingLyrics), keyEquivalent: "", at: 2)
+        retry.target = self
 
         lyricsOffsetStepper.bind(.value,
                                  to: controller,
@@ -138,6 +141,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenu
     
     // MARK: - NSMenuDelegate
     
+    @objc private func retryMissingLyrics() {
+        AppController.shared.retryMissingLyrics()
+    }
+
     private var captureInProgress = false
 
     @objc private func captureWithoutLyrics() {
@@ -164,6 +171,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenu
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(retryMissingLyrics)?:
+            return selectedPlayer.currentTrack != nil && AppController.shared.currentLyrics == nil
         case #selector(selectPresentation(_:))?:
             menuItem.state = menuItem.tag == defaults[.glassPresentation] ? .on : .off
             return true
