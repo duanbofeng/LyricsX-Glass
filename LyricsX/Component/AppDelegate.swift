@@ -56,7 +56,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenu
         
         MenuBarLyricsController.shared.statusItem.menu = statusBarMenu
         statusBarMenu.delegate = self
+        let title = NSLocalizedString("Lyrics appearance", comment: "")
+        let appearances = NSMenu(title: title)
+        for (index, name) in ["Classic", "Glass Island", "Floating Glass"].enumerated() {
+            let item = appearances.addItem(withTitle: NSLocalizedString(name, comment: ""),
+                                           action: #selector(selectPresentation(_:)), keyEquivalent: "")
+            item.tag = index
+            item.target = self
+        }
+        statusBarMenu.insertItem(withTitle: title, action: nil, keyEquivalent: "", at: 0).submenu = appearances
         
+        let capture = statusBarMenu.insertItem(withTitle: NSLocalizedString("Capture selection without lyrics", comment: ""),
+                                               action: #selector(captureWithoutLyrics), keyEquivalent: "", at: 1)
+        capture.target = self
+
         lyricsOffsetStepper.bind(.value,
                                  to: controller,
                                  withKeyPath: #keyPath(AppController.lyricsOffset),
@@ -125,8 +138,35 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenu
     
     // MARK: - NSMenuDelegate
     
+    private var captureInProgress = false
+
+    @objc private func captureWithoutLyrics() {
+        guard !captureInProgress, let window = karaokeLyricsWC?.window else { return }
+        captureInProgress = true
+        window.orderOut(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            let process = Process()
+            process.launchPath = "/usr/sbin/screencapture"
+            process.arguments = ["-i", "-c"]
+            process.terminationHandler = { _ in
+                DispatchQueue.main.async {
+                    self.captureInProgress = false
+                    window.orderFrontRegardless()
+                }
+            }
+            process.launch()
+        }
+    }
+
+    @objc private func selectPresentation(_ sender: NSMenuItem) {
+        defaults[.glassPresentation] = sender.tag
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(selectPresentation(_:))?:
+            menuItem.state = menuItem.tag == defaults[.glassPresentation] ? .on : .off
+            return true
         case #selector(writeToiTunes(_:))?:
             return selectedPlayer.name == .appleMusic && AppController.shared.currentLyrics != nil
         case #selector(searchLyrics(_:))?:

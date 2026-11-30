@@ -13,6 +13,7 @@ import SnapKit
 class KaraokeLyricsView: NSView {
     
     private let backgroundView: NSView
+    private var glassView: NSView?
     private let stackView: NSStackView
     
     @objc dynamic var isVertical = false {
@@ -31,7 +32,7 @@ class KaraokeLyricsView: NSView {
     @objc dynamic var progressColor = #colorLiteral(red: 0, green: 1, blue: 0.8333333333, alpha: 1)
     @objc dynamic var backgroundColor = #colorLiteral(red: 0, green: 0, blue: 0, alpha: 0.6018835616) {
         didSet {
-            backgroundView.layer?.backgroundColor = backgroundColor.cgColor
+            backgroundView.layer?.backgroundColor = glassView == nil ? backgroundColor.cgColor : NSColor.clear.cgColor
         }
     }
     
@@ -48,14 +49,12 @@ class KaraokeLyricsView: NSView {
         stackView = NSStackView(frame: frameRect)
         stackView.orientation = .vertical
         stackView.autoresizingMask = [.width, .height]
-        backgroundView = NSView() //NSVisualEffectView(frame: frameRect)
-//        backgroundView.material = .dark
-//        backgroundView.state = .active
-        backgroundView.autoresizingMask = [.width, .height]
+        backgroundView = NSView()
         backgroundView.wantsLayer = true
         super.init(frame: frameRect)
         wantsLayer = true
         addSubview(backgroundView)
+        backgroundView.snp.makeConstraints { $0.edges.equalToSuperview() }
         backgroundView.addSubview(stackView)
         backgroundView.layer?.cornerRadius = 12
     }
@@ -64,6 +63,36 @@ class KaraokeLyricsView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
     
+    func setGlassEnabled(_ enabled: Bool) {
+        glassView?.removeFromSuperview()
+        glassView = nil
+        if enabled {
+            let surface = makeGlassSurface()
+            backgroundView.addSubview(surface, positioned: .below, relativeTo: stackView)
+            surface.snp.makeConstraints { $0.edges.equalToSuperview() }
+            glassView = surface
+        }
+        backgroundView.layer?.backgroundColor = enabled ? NSColor.clear.cgColor : backgroundColor.cgColor
+        updateFontSize()
+    }
+
+    private func makeGlassSurface() -> NSView {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            return NSGlassEffectView(frame: .zero)
+        }
+        #endif
+        let effect = NSVisualEffectView(frame: .zero)
+        effect.blendingMode = .behindWindow
+        effect.material = .dark
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.masksToBounds = true
+        effect.layer?.borderWidth = 1
+        effect.layer?.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
+        return effect
+    }
+
     private func updateFontSize() {
         var insetX = font.pointSize
         var insetY = insetX / 3
@@ -75,7 +104,14 @@ class KaraokeLyricsView: NSView {
         }
         stackView.spacing = font.pointSize / 3
         backgroundView.layer?.cornerRadius = font.pointSize / 2
-//        cornerRadius = font.pointSize / 2
+        let radius = font.pointSize * 0.9
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), let glass = glassView as? NSGlassEffectView {
+            glass.cornerRadius = radius
+            return
+        }
+        #endif
+        glassView?.layer?.cornerRadius = radius
     }
     
     private func lyricsLabel(_ content: String) -> KaraokeLabel {
@@ -142,6 +178,8 @@ class KaraokeLyricsView: NSView {
                 $0.isHidden = false
                 $0.alphaValue = 1
             }
+            displayLine1?.alphaValue = 1
+            displayLine2?.alphaValue = glassView == nil ? 1 : 0.55
             isHidden = shouldHideAll
             layoutSubtreeIfNeeded()
         }, completionHandler: {

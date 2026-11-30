@@ -15,3 +15,13 @@
 
 /* alert title */
 "Unable to enable Touch Bar lyrics." = "無法啟用 Touch Bar 歌詞";
+
+"Lyrics appearance" = "歌詞外觀";
+
+"Classic" = "經典";
+
+"Glass Island" = "頂部玻璃島";
+
+"Floating Glass" = "懸浮玻璃字幕";
+
+"Capture selection without lyrics" = "無歌詞截圖（選區至剪貼簿）";

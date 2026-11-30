@@ -76,6 +76,8 @@ extension UserDefaults.DefaultsKeys {
     static let noSearchingTrackIds = Key<[String]>("NoSearchingTrackIds")
     static let noSearchingAlbumNames = Key<[String]>("NoSearchingAlbumNames")
     
+    static let glassPresentation = Key<Int>("GlassPresentation")
+
     // Menu
     static let desktopLyricsEnabled = Key<Bool>("DesktopLyricsEnabled")
     static let menuBarLyricsEnabled = Key<Bool>("MenuBarLyricsEnabled")

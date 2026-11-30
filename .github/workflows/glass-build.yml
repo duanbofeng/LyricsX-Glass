@@ -1,0 +1,22 @@
+name: Build LyricsX Glass
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build framework dependencies
+        run: |
+          command -v carthage || brew install carthage
+          carthage bootstrap --platform Mac --no-use-binaries SnapKit MASShortcut
+      - name: Build native application
+        run: |
+          xcodebuild -scheme LyricsX -configuration Debug -derivedDataPath build -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO ENABLE_USER_SCRIPT_SANDBOXING=NO build
+          ditto -c -k --keepParent build/Build/Products/Debug/LyricsX.app LyricsX-Glass.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LyricsX-Glass
+          path: LyricsX-Glass.zip

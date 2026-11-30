@@ -72,6 +72,15 @@ class KaraokeLyricsWindowController: NSWindowController {
     }
     
     private func addObserver() {
+        observeDefaults(key: .glassPresentation, options: [.initial, .new]) { [unowned self] _, change in
+            let glass = change.newValue != 0
+            self.lyricsView.setGlassEnabled(glass)
+            self.window?.level = glass ? .statusBar : .floating
+            self.window?.collectionBehavior = glass ? [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary] : [.canJoinAllSpaces, .stationary]
+            self.updateHoverBehavior()
+            self.makeConstraints()
+            self.handleLyricsDisplay()
+        }
         lyricsView.bind(\.textColor, withDefaultName: .desktopLyricsColor)
         lyricsView.bind(\.progressColor, withDefaultName: .desktopLyricsProgressColor)
         lyricsView.bind(\.shadowColor, withDefaultName: .desktopLyricsShadowColor)
@@ -89,7 +98,7 @@ class KaraokeLyricsWindowController: NSWindowController {
             .hideLyricsWhenMousePassingBy,
             .desktopLyricsDraggable
         ], options: [.initial]) {
-            self.lyricsView.shouldHideWithMouse = defaults[.hideLyricsWhenMousePassingBy] && !defaults[.desktopLyricsDraggable]
+            self.updateHoverBehavior()
         }
         observeDefaults(keys: [
             .desktopLyricsFontName,
@@ -107,11 +116,17 @@ class KaraokeLyricsWindowController: NSWindowController {
         }
     }
     
+    private func updateHoverBehavior() {
+        let fixed = defaults[.glassPresentation] == 1
+        lyricsView.shouldHideWithMouse = defaults[.hideLyricsWhenMousePassingBy] && (fixed || !defaults[.desktopLyricsDraggable])
+    }
+
     private func updateWindowFrame(toScreen: NSScreen? = nil, animate: Bool) {
-        let screen = toScreen ?? window?.screen ?? NSScreen.screens[0]
+        guard let screen = toScreen ?? window?.screen ?? NSScreen.screens.first else { return }
         let fullScreen = screen.isFullScreen || defaults.bool(forKey: "DesktopLyricsIgnoreSafeArea")
         let frame = fullScreen ? screen.frame : screen.visibleFrame
         window?.setFrame(frame, display: false, animate: animate)
+        makeConstraints()
         window?.saveFrame(usingName: KaraokeLyricsWindowController.windowFrame)
     }
     
@@ -134,7 +149,9 @@ class KaraokeLyricsWindowController: NSWindowController {
         var firstLine = lrc.content
         var secondLine: String
         var secondLineIsTranslation = false
-        if defaults[.desktopLyricsOneLineMode] {
+        if defaults[.glassPresentation] != 0 {
+            secondLine = next?.content ?? ""
+        } else if defaults[.desktopLyricsOneLineMode] {
             secondLine = ""
         } else if defaults[.preferBilingualLyrics],
             let translation = lrc.attachments[.translation(languageCode: languageCode)] {
@@ -151,7 +168,7 @@ class KaraokeLyricsWindowController: NSWindowController {
                     secondLine = converter.convert(secondLine)
                 }
             }
-            if languageCode?.hasPrefix("zh") == true {
+            if secondLineIsTranslation && languageCode?.hasPrefix("zh") == true {
                 secondLine = converter.convert(secondLine)
             }
         }
@@ -173,8 +190,21 @@ class KaraokeLyricsWindowController: NSWindowController {
     
     private func makeConstraints() {
         lyricsView.snp.remakeConstraints { make in
-            make.centerX.equalToSuperview().safeMultipliedBy(defaults[.desktopLyricsXPositionFactor] * 2).priority(.low)
-            make.centerY.equalToSuperview().safeMultipliedBy(defaults[.desktopLyricsYPositionFactor] * 2).priority(.low)
+            if defaults[.glassPresentation] == 1 {
+                var topInset: CGFloat = 10
+                if let screen = window?.screen, let frame = window?.frame {
+                    var safeTop = screen.visibleFrame.maxY
+                    if #available(macOS 12.0, *) {
+                        safeTop = min(safeTop, screen.frame.maxY - screen.safeAreaInsets.top)
+                    }
+                    topInset += max(0, frame.maxY - safeTop)
+                }
+                make.top.equalToSuperview().offset(topInset)
+                make.centerX.equalToSuperview()
+            } else {
+                make.centerX.equalToSuperview().safeMultipliedBy(defaults[.desktopLyricsXPositionFactor] * 2).priority(.low)
+                make.centerY.equalToSuperview().safeMultipliedBy(defaults[.desktopLyricsYPositionFactor] * 2).priority(.low)
+            }
             
             make.leading.greaterThanOrEqualToSuperview().priority(.keepWindowSize)
             make.trailing.lessThanOrEqualToSuperview().priority(.keepWindowSize)
@@ -193,7 +223,7 @@ class KaraokeLyricsWindowController: NSWindowController {
     }
     
     override func mouseDragged(with event: NSEvent) {
-        guard defaults[.desktopLyricsDraggable],
+        guard defaults[.glassPresentation] != 1, defaults[.desktopLyricsDraggable],
             let vecToCenter = vecToCenter,
             let window = window else {
             return
