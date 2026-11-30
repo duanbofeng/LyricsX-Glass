@@ -82,15 +82,7 @@ class KaraokeLyricsView: NSView {
             return NSGlassEffectView(frame: .zero)
         }
         #endif
-        let effect = NSVisualEffectView(frame: .zero)
-        effect.blendingMode = .behindWindow
-        effect.material = .dark
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.masksToBounds = true
-        effect.layer?.borderWidth = 1
-        effect.layer?.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
-        return effect
+        return SculptedGlassView(frame: .zero)
     }
 
     private func updateFontSize() {
@@ -111,7 +103,7 @@ class KaraokeLyricsView: NSView {
             return
         }
         #endif
-        glassView?.layer?.cornerRadius = radius
+        (glassView as? SculptedGlassView)?.radius = radius
     }
     
     private func lyricsLabel(_ content: String) -> KaraokeLabel {
@@ -134,6 +126,9 @@ class KaraokeLyricsView: NSView {
     }
     
     func displayLrc(_ firstLine: String, secondLine: String = "") {
+        if !firstLine.isEmpty && firstLine != displayLine1?.stringValue {
+            (glassView as? SculptedGlassView)?.reflectLineChange()
+        }
         var toBeHide = stackView.arrangedSubviews.compactMap { $0 as? KaraokeLabel }
         var toBeShow: [NSTextField] = []
         var shouldHideAll = false
@@ -247,5 +242,109 @@ extension NSTextField {
                 }
             }
         }
+    }
+}
+
+// The backdrop samples the real window behind the lyrics. Separate masked layers
+// shape the rim without filtering the type or requesting screen capture access.
+private final class SculptedGlassView: NSView {
+    private let backdrop = NSVisualEffectView()
+    private let bodyTint = CAGradientLayer()
+    private let bevel = CAGradientLayer()
+    private let lip = CAGradientLayer()
+    private let reflection = CAGradientLayer()
+    private let bevelMask = CAShapeLayer()
+    private let lipMask = CAShapeLayer()
+    var radius: CGFloat = 22 { didSet { needsLayout = true } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        backdrop.material = .underWindowBackground
+        backdrop.blendingMode = .behindWindow
+        backdrop.state = .active
+        addSubview(backdrop)
+        let optics = NSView(frame: bounds)
+        optics.wantsLayer = true
+        optics.autoresizingMask = [.width, .height]
+        addSubview(optics, positioned: .above, relativeTo: backdrop)
+        for gradient in [bodyTint, bevel, lip, reflection] {
+            optics.layer?.addSublayer(gradient)
+        }
+        func tint(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat) -> CGColor {
+            return NSColor(srgbRed: r, green: g, blue: b, alpha: a).cgColor
+        }
+        let pearl = tint(0.9, 1, 1, 0.92)
+        let lilac = tint(0.74, 0.72, 1, 0.48)
+        let azure = tint(0.5, 0.94, 1, 0.74)
+        let shade = tint(0.08, 0.14, 0.22, 0.46)
+        bodyTint.colors = [tint(0.84, 0.95, 1, 0.52), tint(0.1, 0.18, 0.26, 0.42),
+                           tint(0.06, 0.11, 0.19, 0.48), tint(0.66, 0.83, 1, 0.43)]
+        bodyTint.locations = [0, 0.22, 0.76, 1]
+        bevel.colors = [pearl, lilac, shade, azure, shade, pearl]
+        lip.colors = [pearl, shade, pearl, lilac, azure]
+        for gradient in [bevel, lip] {
+            gradient.startPoint = CGPoint(x: 0.02, y: 1)
+            gradient.endPoint = CGPoint(x: 0.98, y: 0)
+        }
+        bevel.mask = bevelMask
+        lip.mask = lipMask
+        for mask in [bevelMask, lipMask] {
+            mask.fillColor = nil
+            mask.strokeColor = NSColor.white.cgColor
+        }
+        reflection.colors = [NSColor.clear.cgColor, pearl, NSColor.clear.cgColor]
+        reflection.locations = [0.27, 0.50, 0.73]
+        reflection.startPoint = CGPoint(x: 0, y: 0.52)
+        reflection.endPoint = CGPoint(x: 1, y: 0.48)
+        reflection.opacity = 0
+        let reflectionMask = CAShapeLayer()
+        reflectionMask.fillColor = nil
+        reflectionMask.strokeColor = NSColor.white.cgColor
+        reflection.mask = reflectionMask
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let r = min(radius + 5, min(bounds.width, bounds.height) / 2)
+        layer?.cornerRadius = r
+        backdrop.frame = bounds
+        // A shaped mask also clips the window-server material at the corners.
+        let maskImage = NSImage(size: bounds.size, flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+            return true
+        }
+        backdrop.maskImage = maskImage
+        for gradient in [bodyTint, bevel, lip, reflection] { gradient.frame = bounds }
+        func rim(_ mask: CAShapeLayer, width: CGFloat) {
+            mask.frame = bounds
+            mask.lineWidth = width
+            let inset = width / 2
+            mask.path = CGPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
+                               cornerWidth: max(0, r-inset), cornerHeight: max(0, r-inset), transform: nil)
+        }
+        rim(bevelMask, width: 4)
+        rim(lipMask, width: 1.2)
+        if let mask = reflection.mask as? CAShapeLayer { rim(mask, width: 2.8) }
+    }
+
+    func reflectLineChange() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 0.78, 0]
+        let sweep = CABasicAnimation(keyPath: "locations")
+        sweep.fromValue = [-0.4, -0.1, 0.2]
+        sweep.toValue = [0.8, 1.1, 1.4]
+        let group = CAAnimationGroup()
+        group.animations = [fade, sweep]
+        group.duration = 0.85
+        reflection.add(group, forKey: "lineGlint")
     }
 }
