@@ -1,5 +1,5 @@
 diff --git a/Sources/LyricsCore/RegexPattern.swift b/Sources/LyricsCore/RegexPattern.swift
-index 2fe8b64..9ecaebb 100644
+index 2fe8b64..be053bd 100644
 --- a/Sources/LyricsCore/RegexPattern.swift
 +++ b/Sources/LyricsCore/RegexPattern.swift
 @@ -10,7 +10,7 @@
@@ -7,29 +7,36 @@ index 2fe8b64..9ecaebb 100644
  @_implementationOnly import Regex
  
 -private let timeTagRegex = Regex(#"\[([-+]?\d+):(\d+(?:\.\d+)?)\]"#)
-+private let timeTagRegex = Regex(#"\[([-+]?\d+):(\d+(?:\.\d+)?)\]"#, options: [])
++private let timeTagRegex = Regex(#"\[([-+]?\d+):(\d+(?:\.\d+)?)\]"# as StaticString)
  func resolveTimeTag(_ str: String) -> [TimeInterval] {
      let matchs = timeTagRegex.matches(in: str)
      return matchs.map { match in
-@@ -24,12 +24,12 @@ let id3TagRegex = Regex(#"^(?!\[[+-]?\d+:\d+(?:\.\d+)?\])\[(.+?):(.+)\]$"#, opti
+@@ -20,16 +20,16 @@ func resolveTimeTag(_ str: String) -> [TimeInterval] {
+     }
+ }
  
- let lyricsLineRegex = Regex(#"^(\[[+-]?\d+:\d+(?:\.\d+)?\])+(?!\[)([^【\n\r]*)(?:【(.*)】)?"#, options: .anchorsMatchLines)
+-let id3TagRegex = Regex(#"^(?!\[[+-]?\d+:\d+(?:\.\d+)?\])\[(.+?):(.+)\]$"#, options: .anchorsMatchLines)
++let id3TagRegex = Regex(#"^(?!\[[+-]?\d+:\d+(?:\.\d+)?\])\[(.+?):(.+)\]$"# as StaticString, options: .anchorsMatchLines)
+ 
+-let lyricsLineRegex = Regex(#"^(\[[+-]?\d+:\d+(?:\.\d+)?\])+(?!\[)([^【\n\r]*)(?:【(.*)】)?"#, options: .anchorsMatchLines)
++let lyricsLineRegex = Regex(#"^(\[[+-]?\d+:\d+(?:\.\d+)?\])+(?!\[)([^【\n\r]*)(?:【(.*)】)?"# as StaticString, options: .anchorsMatchLines)
  
 -let base60TimeRegex = Regex(#"^\s*(?:(\d+):)?(\d+(?:.\d+)?)\s*$"#)
-+let base60TimeRegex = Regex(#"^\s*(?:(\d+):)?(\d+(?:.\d+)?)\s*$"#, options: [])
++let base60TimeRegex = Regex(#"^\s*(?:(\d+):)?(\d+(?:.\d+)?)\s*$"# as StaticString)
  
- let lyricsLineAttachmentRegex = Regex(#"^(\[[+-]?\d+:\d+(?:\.\d+)?\])+\[(.+?)\](.*)"#, options: .anchorsMatchLines)
+-let lyricsLineAttachmentRegex = Regex(#"^(\[[+-]?\d+:\d+(?:\.\d+)?\])+\[(.+?)\](.*)"#, options: .anchorsMatchLines)
++let lyricsLineAttachmentRegex = Regex(#"^(\[[+-]?\d+:\d+(?:\.\d+)?\])+\[(.+?)\](.*)"# as StaticString, options: .anchorsMatchLines)
  
 -let timeLineAttachmentRegex = Regex(#"<(\d+,\d+)>"#)
-+let timeLineAttachmentRegex = Regex(#"<(\d+,\d+)>"#, options: [])
++let timeLineAttachmentRegex = Regex(#"<(\d+,\d+)>"# as StaticString)
  
 -let timeLineAttachmentDurationRegex = Regex(#"<(\d+)>"#)
-+let timeLineAttachmentDurationRegex = Regex(#"<(\d+)>"#, options: [])
++let timeLineAttachmentDurationRegex = Regex(#"<(\d+)>"# as StaticString)
  
 -let rangeAttachmentRegex = Regex(#"<([^,]+,\d+,\d+)>"#)
-+let rangeAttachmentRegex = Regex(#"<([^,]+,\d+,\d+)>"#, options: [])
++let rangeAttachmentRegex = Regex(#"<([^,]+,\d+,\d+)>"# as StaticString)
 diff --git a/Sources/LyricsService/Provider/NetEase.swift b/Sources/LyricsService/Provider/NetEase.swift
-index 32aae6f..adf4778 100644
+index 32aae6f..dfe7ae5 100644
 --- a/Sources/LyricsService/Provider/NetEase.swift
 +++ b/Sources/LyricsService/Provider/NetEase.swift
 @@ -111,7 +111,7 @@ extension LyricsProviders.NetEase: _LyricsProvider {
@@ -37,12 +44,12 @@ index 32aae6f..adf4778 100644
  }
  
 -private let netEaseTimeTagFixer = Regex(#"(\[\d+:\d+):(\d+\])"#)
-+private let netEaseTimeTagFixer = Regex(#"(\[\d+:\d+):(\d+\])"#, options: [])
++private let netEaseTimeTagFixer = Regex(#"(\[\d+:\d+):(\d+\])"# as StaticString)
  
  private extension NetEaseResponseSingleLyrics.Lyric {
      var fixedLyric: String? {
 diff --git a/Sources/LyricsService/Utilities/RegexPattern.swift b/Sources/LyricsService/Utilities/RegexPattern.swift
-index cc75dff..d5bfdf0 100644
+index cc75dff..e7fcc6d 100644
 --- a/Sources/LyricsService/Utilities/RegexPattern.swift
 +++ b/Sources/LyricsService/Utilities/RegexPattern.swift
 @@ -10,7 +10,7 @@
@@ -50,28 +57,36 @@ index cc75dff..d5bfdf0 100644
  @_implementationOnly import Regex
  
 -private let timeTagRegex = Regex(#"\[([-+]?\d+):(\d+(?:\.\d+)?)\]"#)
-+private let timeTagRegex = Regex(#"\[([-+]?\d+):(\d+(?:\.\d+)?)\]"#, options: [])
++private let timeTagRegex = Regex(#"\[([-+]?\d+):(\d+(?:\.\d+)?)\]"# as StaticString)
  func resolveTimeTag(_ str: String) -> [TimeInterval] {
      let matchs = timeTagRegex.matches(in: str)
      return matchs.map { match in
-@@ -24,16 +24,16 @@ let id3TagRegex = Regex(#"^(?!\[[+-]?\d+:\d+(?:\.\d+)?\])\[(.+?):(.+)\]$"#, opti
+@@ -20,20 +20,20 @@ func resolveTimeTag(_ str: String) -> [TimeInterval] {
+     }
+ }
  
- let krcLineRegex = Regex(#"^\[(\d+),(\d+)\](.*)"#, options: .anchorsMatchLines)
+-let id3TagRegex = Regex(#"^(?!\[[+-]?\d+:\d+(?:\.\d+)?\])\[(.+?):(.+)\]$"#, options: .anchorsMatchLines)
++let id3TagRegex = Regex(#"^(?!\[[+-]?\d+:\d+(?:\.\d+)?\])\[(.+?):(.+)\]$"# as StaticString, options: .anchorsMatchLines)
+ 
+-let krcLineRegex = Regex(#"^\[(\d+),(\d+)\](.*)"#, options: .anchorsMatchLines)
++let krcLineRegex = Regex(#"^\[(\d+),(\d+)\](.*)"# as StaticString, options: .anchorsMatchLines)
  
 -let netEaseInlineTagRegex = Regex(#"\(0,(\d+)\)([^(]+)(\(0,1\) )?"#)
-+let netEaseInlineTagRegex = Regex(#"\(0,(\d+)\)([^(]+)(\(0,1\) )?"#, options: [])
++let netEaseInlineTagRegex = Regex(#"\(0,(\d+)\)([^(]+)(\(0,1\) )?"# as StaticString)
  
 -let kugouInlineTagRegex = Regex(#"<(\d+),(\d+),0>([^<]*)"#)
-+let kugouInlineTagRegex = Regex(#"<(\d+),(\d+),0>([^<]*)"#, options: [])
++let kugouInlineTagRegex = Regex(#"<(\d+),(\d+),0>([^<]*)"# as StaticString)
  
  let ttpodXtrcLineRegex = Regex(
-     #"^((?:\[[+-]?\d+:\d+(?:\.\d+)?\])+)(?:((?:<\d+>[^<\r\n]+)+)|(.*))$(?:[\r\n]+\[x\-trans\](.*))?"#,
+-    #"^((?:\[[+-]?\d+:\d+(?:\.\d+)?\])+)(?:((?:<\d+>[^<\r\n]+)+)|(.*))$(?:[\r\n]+\[x\-trans\](.*))?"#,
++    #"^((?:\[[+-]?\d+:\d+(?:\.\d+)?\])+)(?:((?:<\d+>[^<\r\n]+)+)|(.*))$(?:[\r\n]+\[x\-trans\](.*))?"# as StaticString,
      options: .anchorsMatchLines)
  
 -let ttpodXtrcInlineTagRegex = Regex(#"<(\d+)>([^<\r\n]*)"#)
-+let ttpodXtrcInlineTagRegex = Regex(#"<(\d+)>([^<\r\n]*)"#, options: [])
++let ttpodXtrcInlineTagRegex = Regex(#"<(\d+)>([^<\r\n]*)"# as StaticString)
  
 -let syairSearchResultRegex = Regex(#"<div class="title"><a href="([^"]+)">"#)
-+let syairSearchResultRegex = Regex(#"<div class="title"><a href="([^"]+)">"#, options: [])
++let syairSearchResultRegex = Regex(#"<div class="title"><a href="([^"]+)">"# as StaticString)
  
- let syairLyricsContentRegex = Regex(#"<div class="entry">(.+?)<div"#, options: .dotMatchesLineSeparators)
+-let syairLyricsContentRegex = Regex(#"<div class="entry">(.+?)<div"#, options: .dotMatchesLineSeparators)
++let syairLyricsContentRegex = Regex(#"<div class="entry">(.+?)<div"# as StaticString, options: .dotMatchesLineSeparators)
