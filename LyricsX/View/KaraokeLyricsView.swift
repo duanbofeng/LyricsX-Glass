@@ -73,13 +73,21 @@ class KaraokeLyricsView: NSView {
             glassView = surface
         }
         backgroundView.layer?.backgroundColor = enabled ? NSColor.clear.cgColor : backgroundColor.cgColor
+        stackView.wantsLayer = true
+        stackView.layer?.shadowColor = NSColor.black.cgColor
+        stackView.layer?.shadowOffset = CGSize(width: 0, height: -1)
+        stackView.layer?.shadowRadius = 2
+        stackView.layer?.shadowOpacity = enabled ? 0.8 : 0
         updateFontSize()
     }
 
     private func makeGlassSurface() -> NSView {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
-            return NSGlassEffectView(frame: .zero)
+            let glass = NSGlassEffectView(frame: .zero)
+            glass.style = .clear
+            glass.tintColor = nil
+            return glass
         }
         #endif
         return SculptedGlassView(frame: .zero)
@@ -276,12 +284,12 @@ private final class SculptedGlassView: NSView {
             return NSColor(srgbRed: r, green: g, blue: b, alpha: a).cgColor
         }
         let pearl = tint(0.9, 1, 1, 0.92)
-        let lilac = tint(0.74, 0.72, 1, 0.48)
-        let azure = tint(0.5, 0.94, 1, 0.74)
+        let lilac = tint(0.74, 0.72, 1, 0.20)
+        let azure = tint(0.5, 0.94, 1, 0.35)
         let shade = tint(0.08, 0.14, 0.22, 0.46)
-        bodyTint.colors = [tint(0.84, 0.95, 1, 0.52), tint(0.1, 0.18, 0.26, 0.42),
-                           tint(0.06, 0.11, 0.19, 0.48), tint(0.66, 0.83, 1, 0.43)]
-        bodyTint.locations = [0, 0.22, 0.76, 1]
+        bodyTint.colors = [tint(1, 1, 1, 0.20), tint(1, 1, 1, 0.015),
+                           tint(0, 0, 0, 0.025), tint(1, 1, 1, 0.15)]
+        bodyTint.locations = [0, 0.09, 0.9, 1]
         bevel.colors = [pearl, lilac, shade, azure, shade, pearl]
         lip.colors = [pearl, shade, pearl, lilac, azure]
         for gradient in [bevel, lip] {
@@ -303,6 +311,18 @@ private final class SculptedGlassView: NSView {
         reflectionMask.fillColor = nil
         reflectionMask.strokeColor = NSColor.white.cgColor
         reflection.mask = reflectionMask
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(refreshContrast),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        refreshContrast()
+    }
+
+    deinit { NSWorkspace.shared.notificationCenter.removeObserver(self) }
+
+    @objc private func refreshContrast() {
+        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        backdrop.isHidden = solid
+        layer?.backgroundColor = solid ? NSColor(white: 0.12, alpha: 1).cgColor : NSColor.clear.cgColor
+        needsLayout = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
@@ -317,8 +337,14 @@ private final class SculptedGlassView: NSView {
         backdrop.frame = bounds
         // A shaped mask also clips the window-server material at the corners.
         let maskImage = NSImage(size: bounds.size, flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+            // Let the desktop show through the center; blur mostly at the perimeter.
+            let outline = NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r)
+            NSColor.black.withAlphaComponent(0.12).setFill()
+            outline.fill()
+            outline.addClip()
+            outline.lineWidth = 7
+            NSColor.black.withAlphaComponent(0.60).setStroke()
+            outline.stroke()
             return true
         }
         backdrop.maskImage = maskImage
@@ -330,8 +356,8 @@ private final class SculptedGlassView: NSView {
             mask.path = CGPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
                                cornerWidth: max(0, r-inset), cornerHeight: max(0, r-inset), transform: nil)
         }
-        rim(bevelMask, width: 4)
-        rim(lipMask, width: 1.2)
+        rim(bevelMask, width: 2.5)
+        rim(lipMask, width: 0.8)
         if let mask = reflection.mask as? CAShapeLayer { rim(mask, width: 2.8) }
     }
 
