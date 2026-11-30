@@ -96,15 +96,20 @@ class KaraokeLabel: NSTextField {
         if let ctFrame = _ctFrame {
             return ctFrame
         }
-        layoutSubtreeIfNeeded()
         let progression: CTFrameProgression = isVertical ? .rightToLeft : .topToBottom
         let frameAttr: [CTFrame.AttributeKey: Any] = [.progression: progression.rawValue as NSNumber]
         let framesetter = CTFramesetter.create(attributedString: attrString)
-        let (suggestSize, fitRange) = framesetter.suggestFrameSize(constraints: bounds.size, frameAttributes: frameAttr)
+        let constraints = CGSize(width: CGFloat.infinity, height: .infinity)
+        let (suggestSize, fitRange) = framesetter.suggestFrameSize(constraints: constraints, frameAttributes: frameAttr)
         let path = CGPath(rect: CGRect(origin: .zero, size: suggestSize), transform: nil)
         let ctFrame = framesetter.frame(stringRange: fitRange, path: path, frameAttributes: frameAttr)
         _ctFrame = ctFrame
         return ctFrame
+    }
+    
+    override func layout() {
+        super.layout()
+        _ctFrame = nil
     }
     
     override var intrinsicContentSize: NSSize {

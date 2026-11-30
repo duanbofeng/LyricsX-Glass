@@ -1,5 +1,7 @@
 # LyricsX Glass
 
+Apple Silicon 构建配置、SPM 迁移和 CoreText 长句修复来自 [WuBarlynn/LyricsX_2.0](https://github.com/WuBarlynn/LyricsX_2.0)。
+
 基于 LyricsX 的 macOS 桌面歌词。菜单栏的「歌词外观」提供经典、顶部玻璃岛和悬浮玻璃字幕。顶部模式固定在屏幕安全区域下方；切换到悬浮模式并开启原有的拖动设置，就能调整字幕位置。玻璃模式同时显示当前句和下一句，下一句不透明度为 55%。经典模式保留单行和翻译选项。默认暂停和鼠标经过时隐藏。开启拖动后悬浮字幕可供定位；关闭拖动即可恢复鼠标避让。使用菜单中的「无歌词截图」可暂时移除桌面歌词并截图到剪贴板。在新系统上，外部截图工具可能忽略原版的窗口共享限制。
 
 使用 Xcode 26 和 macOS 26 SDK 构建后，在 macOS 26 上使用系统 Liquid Glass。较旧系统或工具链回退到 AppKit 的窗口后方模糊材质。构建命令见 [.github/workflows/glass-build.yml](.github/workflows/glass-build.yml)。下方是上游项目说明，下载链接指向原版。
